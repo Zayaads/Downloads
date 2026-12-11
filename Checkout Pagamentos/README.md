@@ -1,0 +1,6 @@
+# Checkout sem marca
+Para testar localmente, mantenha `ADMIN_PASSWORD` e `LOCAL_DEV=1` em `.env.local` e execute `npm run dev`. Acesse http://127.0.0.1:3000. O modo local não precisa de GitHub nem Vercel; seus dados ficam na pasta ignorada `data-local/`. Não envie `.env.local` nem dados locais ao GitHub.
+
+O catálogo inicial oferece caçambas de 3 m³ (R$ 225), 5 m³ (R$ 350), 7 m³ (R$ 430) e 10 m³ (R$ 560), com a foto padrão do projeto. Tamanhos, preços e fotos podem ser editados por produto no painel. As cores dos botões também são configuráveis por produto. Na página de cobrança, o Pix é copiado pelo botão sem exibir a chave.
+
+Para publicar, suba estes arquivos ao GitHub e importe na Vercel. Crie um segundo repositório privado inicializado para dados. Crie token fine-grained com Contents read/write apenas nesse repositório. Na Vercel configure DATA_REPO (usuario/repositorio), GITHUB_TOKEN, ADMIN_PASSWORD (senha forte), PUBLIC_URL (URL HTTPS sem barra final). Faça deploy. Use plano permitido para uso comercial. Nunca publique tokens. Cada cobrança tem link independente. Confirmação manual; confira código, valor e destinatário antes de enviar. Prévia WhatsApp depende do aplicativo. Limite inicial de 650 KB por catálogo ou cobrança. Não há rate limiting, revogação ou validação do Pix; implemente antes de produção. Integração real ainda não testada.

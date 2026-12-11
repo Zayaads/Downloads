@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f5">
+  <title>Painel administrativo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="admin-header">
+      <span class="eyebrow">ÁREA ADMINISTRATIVA</span>
+      <h1>Painel administrativo</h1>
+      <p>Gerencie seus produtos e cobranças.</p>
+    </header>
+
+    <section id="login" class="login-card">
+      <label for="password">Senha administrativa</label>
+      <input id="password" type="password" placeholder="Digite sua senha" autocomplete="current-password">
+      <button id="enter" type="button">Entrar</button>
+    </section>
+
+    <section id="panel" class="admin-content" hidden>
+      <section class="editor-card">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">CATÁLOGO</span>
+            <h2>Meus produtos</h2>
+          </div>
+        </div>
+        <div class="product-picker">
+          <label for="sel">Produto</label>
+          <select id="sel"></select>
+          <button id="new" class="button-secondary" type="button">+ Novo produto</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field field-wide">
+            <label for="name">Nome</label>
+            <input id="name" autocomplete="off">
+          </div>
+          <div class="field field-wide">
+            <label for="desc">Descrição</label>
+            <textarea id="desc" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label for="price">Valor (R$)</label>
+            <input id="price" type="number" step=".01" min="0">
+            <small class="field-hint">Valores padrão editáveis para cada produto.</small>
+          </div>
+          <div class="field field-wide">
+            <label for="files">Adicionar fotos da galeria</label>
+            <input id="files" type="file" accept="image/*" multiple>
+            <div id="gallery" class="admin-gallery"></div>
+          </div>
+        </div>
+
+        <section class="visual-settings" aria-labelledby="visual-title">
+          <div>
+            <span class="eyebrow">APARÊNCIA DO PAGAMENTO</span>
+            <h3 id="visual-title">Personalização visual</h3>
+            <p>As cores são salvas individualmente em cada produto.</p>
+          </div>
+          <div class="color-fields">
+            <div class="color-field">
+              <label for="buttonColorHex">Cor dos botões</label>
+              <div class="color-inputs">
+                <input id="buttonColorPicker" type="color" value="#087d65" aria-label="Selecionar cor dos botões">
+                <input id="buttonColorHex" type="text" value="#087d65" inputmode="text" maxlength="7" spellcheck="false" aria-label="Código HEX da cor dos botões">
+              </div>
+            </div>
+            <div class="color-field">
+              <label for="buttonTextColorHex">Cor do texto dos botões</label>
+              <div class="color-inputs">
+                <input id="buttonTextColorPicker" type="color" value="#ffffff" aria-label="Selecionar cor do texto dos botões">
+                <input id="buttonTextColorHex" type="text" value="#ffffff" inputmode="text" maxlength="7" spellcheck="false" aria-label="Código HEX da cor do texto dos botões">
+              </div>
+            </div>
+          </div>
+          <div class="preview-wrap">
+            <span class="preview-label">Prévia do botão</span>
+            <button id="paymentPreview" class="payment-preview" type="button">Copiar chave Pix</button>
+          </div>
+        </section>
+
+        <button id="save" type="button">Salvar produto</button>
+      </section>
+
+      <section class="editor-card billing-card">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">PAGAMENTOS</span>
+            <h2>Nova cobrança</h2>
+          </div>
+        </div>
+        <div class="field">
+          <label for="pix">Pix Copia e Cola</label>
+          <textarea id="pix" rows="4" autocomplete="off"></textarea>
+        </div>
+        <button id="generate" type="button">Gerar link de pagamento</button>
+        <div id="result" class="result-links"></div>
+      </section>
+    </section>
+    <p id="status" class="status-message" role="status" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const $=id=>document.getElementById(id);
+    let password='',products=[],photos=[],current='',defaultPhoto='';
+    const defaultButtonColor='#087d65',defaultButtonTextColor='#ffffff';
+    const status=t=>{$('status').textContent=t};
+
+    async function api(body){
+      let r=await fetch('/api/admin',{
+        method:body?'POST':'GET',
+        headers:{Authorization:'Bearer '+password,'Content-Type':'application/json'},
+        body:body?JSON.stringify(body):undefined
+      });
+      let j=await r.json();
+      if(!r.ok)throw Error(j.error);
+      return j;
+    }
+
+    function validHex(value){return /^#[\da-f]{6}$/i.test(value)}
+
+    async function loadDefaultPhoto(){
+      const response=await fetch('/default-product.jpg');
+      if(!response.ok)throw Error('Não foi possível carregar a foto padrão');
+      const blob=await response.blob();
+      return await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('Não foi possível ler a foto padrão'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function standardProducts(){
+      const description='Locação de caçamba para retirada de resíduos.';
+      return [
+        {id:'cacamba-3m3',name:'Caçamba 3m³',desc:description,price:225,photos:[defaultPhoto],buttonColor:defaultButtonColor,buttonTextColor:defaultButtonTextColor},
+        {id:'cacamba-5m3',name:'Caçamba 5m³',desc:description,price:350,photos:[defaultPhoto],buttonColor:defaultButtonColor,buttonTextColor:defaultButtonTextColor},
+        {id:'cacamba-7m3',name:'Caçamba 7m³',desc:description,price:430,photos:[defaultPhoto],buttonColor:defaultButtonColor,buttonTextColor:defaultButtonTextColor},
+        {id:'cacamba-10m3',name:'Caçamba 10m³',desc:description,price:560,photos:[defaultPhoto],buttonColor:defaultButtonColor,buttonTextColor:defaultButtonTextColor}
+      ];
+    }
+
+    function updatePreview(){
+      const color=$('buttonColorHex').value.trim();
+      const textColor=$('buttonTextColorHex').value.trim();
+      if(validHex(color))$('paymentPreview').style.setProperty('--button-color',color);
+      if(validHex(textColor))$('paymentPreview').style.setProperty('--button-text-color',textColor);
+    }
+
+    function bindColor(pickerId,hexId){
+      const picker=$(pickerId),hex=$(hexId);
+      picker.addEventListener('input',()=>{
+        hex.value=picker.value;
+        updatePreview();
+      });
+      hex.addEventListener('input',()=>{
+        const value=hex.value.trim();
+        if(validHex(value))picker.value=value;
+        updatePreview();
+      });
+    }
+
+    function render(){
+      let s=$('sel');
+      s.replaceChildren();
+      for(let p of products)s.add(new Option(p.name,p.id));
+      s.value=current;
+      load();
+    }
+
+    function load(){
+      current=$('sel').value;
+      let p=products.find(x=>x.id===current)||{
+        name:'',desc:'',price:'',photos:defaultPhoto?[defaultPhoto]:[],
+        buttonColor:defaultButtonColor,buttonTextColor:defaultButtonTextColor
+      };
+      for(let k of ['name','desc','price'])$(k).value=p[k]??'';
+      photos=[...(p.photos||[])];
+      $('buttonColorHex').value=p.buttonColor||defaultButtonColor;
+      $('buttonTextColorHex').value=p.buttonTextColor||defaultButtonTextColor;
+      $('buttonColorPicker').value=validHex($('buttonColorHex').value)?$('buttonColorHex').value:defaultButtonColor;
+      $('buttonTextColorPicker').value=validHex($('buttonTextColorHex').value)?$('buttonTextColorHex').value:defaultButtonTextColor;
+      updatePreview();
+      gallery();
+    }
+
+    function gallery(){
+      $('gallery').replaceChildren();
+      photos.forEach((src,i)=>{
+        let item=document.createElement('div'),im=new Image(),b=document.createElement('button');
+        item.className='admin-gallery-item';
+        im.src=src;
+        im.alt='Foto do produto';
+        b.type='button';
+        b.className='button-secondary';
+        b.textContent='Remover foto';
+        b.onclick=()=>{photos.splice(i,1);gallery()};
+        item.append(im,b);
+        $('gallery').append(item);
+      });
+    }
+
+    async function compress(f){
+      let im=await createImageBitmap(f),c=document.createElement('canvas'),s=Math.min(1,900/Math.max(im.width,im.height));
+      c.width=Math.max(1,Math.round(im.width*s));
+      c.height=Math.max(1,Math.round(im.height*s));
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      im.close();
+      return c.toDataURL('image/jpeg',.65);
+    }
+
+    function product(){
+      let name=$('name').value.trim(),price=Number($('price').value);
+      let buttonColor=$('buttonColorHex').value.trim(),buttonTextColor=$('buttonTextColorHex').value.trim();
+      if(!name||!(price>0))throw Error('Informe nome e valor');
+      if(!validHex(buttonColor)||!validHex(buttonTextColor))throw Error('Informe as cores em formato HEX, por exemplo #087d65');
+      return{
+        id:current||crypto.randomUUID(),name,desc:$('desc').value,price,photos:[...photos],
+        buttonColor,buttonTextColor
+      };
+    }
+
+    bindColor('buttonColorPicker','buttonColorHex');
+    bindColor('buttonTextColorPicker','buttonTextColorHex');
+    $('enter').onclick=async()=>{
+      try{
+        password=$('password').value;
+        products=await api();
+        defaultPhoto=await loadDefaultPhoto();
+        if(!products.length)products=standardProducts();
+        $('login').hidden=true;
+        $('panel').hidden=false;
+        current=products[0].id;
+        render();
+        status('');
+      }catch(e){status(e.message)}
+    };
+    $('sel').onchange=load;
+    $('new').onclick=()=>{$('sel').selectedIndex=-1;load()};
+    $('files').onchange=async()=>{
+      try{
+        for(let f of $('files').files)photos.push(await compress(f));
+        gallery();
+        $('files').value='';
+      }catch(e){status(e.message)}
+    };
+    $('save').onclick=async()=>{
+      try{
+        let p=product(),next=products.filter(x=>x.id!==p.id).concat(p);
+        await api({action:'save',products:next});
+        products=next;
+        current=p.id;
+        render();
+        status('Produto salvo');
+      }catch(e){status(e.message)}
+    };
+    $('generate').onclick=async()=>{
+      try{
+        let pix=$('pix').value.trim();
+        if(!pix)throw Error('Cole o Pix');
+        let r=await api({action:'bill',product:product(),pix}),url=new URL(r.url,location.origin).href;
+        let a=document.createElement('a'),b=document.createElement('button'),w=document.createElement('a');
+        a.href=url;
+        a.textContent='Abrir cobrança';
+        a.target='_blank';
+        a.rel='noopener';
+        b.type='button';
+        b.className='button-secondary';
+        b.textContent='Copiar link';
+        b.onclick=()=>navigator.clipboard.writeText(url);
+        w.href='https://wa.me/?text='+encodeURIComponent(url);
+        w.textContent='Enviar pelo WhatsApp';
+        $('result').replaceChildren(a,b,w);
+        status('Cobrança criada');
+      }catch(e){status(e.message)}
+    };
+  </script>
+</body>
+</html>
